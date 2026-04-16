@@ -30,7 +30,7 @@ jobs:
         run: pip install poetry
 
       - name: Install dependencies
-        run: poetry install --with dev
+        run: poetry install --with dev --no-root
 
       - name: Build with PyInstaller
         run: poetry run pyinstaller commercial_detector.spec --noconfirm
@@ -77,7 +77,7 @@ jobs:
         run: pip install poetry
 
       - name: Install dependencies
-        run: poetry install --with dev
+        run: poetry install --with dev --no-root
 
       - name: Build with PyInstaller
         run: poetry run pyinstaller commercial_detector.spec --noconfirm
