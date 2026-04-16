@@ -1,0 +1,127 @@
+name: Build Installers
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+
+  # -------------------------------------------------------------------------
+  # macOS → .dmg
+  # -------------------------------------------------------------------------
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/pip
+          key: macos-pip-${{ hashFiles('pyproject.toml') }}
+          restore-keys: macos-pip-
+
+      - name: Install Poetry
+        run: pip install poetry
+
+      - name: Install dependencies
+        run: poetry install --with dev
+
+      - name: Build with PyInstaller
+        run: poetry run pyinstaller commercial_detector.spec --noconfirm
+
+      - name: Install create-dmg
+        run: brew install create-dmg
+
+      - name: Create DMG
+        run: |
+          create-dmg \
+            --volname "Commercial Detector" \
+            --window-size 600 400 \
+            --icon-size 128 \
+            --icon "Commercial Detector.app" 150 185 \
+            --app-drop-link 450 185 \
+            "Commercial-Detector-mac.dmg" \
+            "dist/"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: Commercial-Detector-mac.dmg
+
+  # -------------------------------------------------------------------------
+  # Windows → .exe installer (via Inno Setup)
+  # -------------------------------------------------------------------------
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\pip\Cache
+          key: windows-pip-${{ hashFiles('pyproject.toml') }}
+          restore-keys: windows-pip-
+
+      - name: Install Poetry
+        run: pip install poetry
+
+      - name: Install dependencies
+        run: poetry install --with dev
+
+      - name: Build with PyInstaller
+        run: poetry run pyinstaller commercial_detector.spec --noconfirm
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes
+
+      - name: Compile installer
+        shell: cmd
+        run: |
+          mkdir installer_output
+          "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: installer_output\CommercialDetectorSetup.exe
+
+  # -------------------------------------------------------------------------
+  # GitHub Release — runs only on tag pushes, after both builds succeed
+  # -------------------------------------------------------------------------
+  release:
+    needs: [build-macos, build-windows]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Commercial Detector ${{ github.ref_name }}
+          body: |
+            ## Install
+
+            **macOS** — Download `Commercial-Detector-mac.dmg`, open it, drag the app to Applications.
+            > First launch: right-click → Open to bypass Gatekeeper (unsigned build).
+
+            **Windows** — Run `CommercialDetectorSetup.exe`.
+            > First launch downloads the CLAP model (~400 MB).
+
+          files: |
+            artifacts/macos-dmg/Commercial-Detector-mac.dmg
+            artifacts/windows-installer/CommercialDetectorSetup.exe

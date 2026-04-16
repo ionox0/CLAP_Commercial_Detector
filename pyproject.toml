@@ -12,11 +12,18 @@ dependencies = [
     "transformers (>=5.5.4,<6.0.0)",
     "sounddevice (>=0.5.5,<0.6.0)",
     "numpy (>=2.4.4,<3.0.0)",
-    "rumps (>=0.4.0,<0.5.0)",
-    "pyobjc-framework-cocoa (>=12.1,<13.0)"
+    "pyobjc-framework-cocoa (>=12.1,<13.0) ; sys_platform == 'darwin'",
+    "pystray (>=0.19.5,<0.20.0)",
+    "pillow (>=12.2.0,<13.0.0)",
+    "pycaw (>=0.8.0) ; sys_platform == 'win32'",
+    "comtypes (>=1.4.0) ; sys_platform == 'win32'"
 ]
 
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
+
+[tool.poetry.group.dev.dependencies]
+pyinstaller = "^6.19.0"
+

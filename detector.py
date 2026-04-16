@@ -23,8 +23,19 @@ MODEL_ID = "laion/clap-htsat-unfused"
 DEFAULT_COMMERCIAL_PROMPT = "television commercial advertisement with music and voiceover"
 
 
+def _is_model_cached() -> bool:
+    try:
+        from huggingface_hub import try_to_load_from_cache
+        return try_to_load_from_cache(MODEL_ID, "config.json") is not None
+    except Exception:
+        return False
+
+
 def load_model():
-    print(f"Loading {MODEL_ID} …", flush=True)
+    if not _is_model_cached():
+        print(f"First run: downloading {MODEL_ID} (~400 MB) …", flush=True)
+    else:
+        print(f"Loading {MODEL_ID} …", flush=True)
     model = ClapModel.from_pretrained(MODEL_ID)
     processor = ClapProcessor.from_pretrained(MODEL_ID)
     model.eval()
