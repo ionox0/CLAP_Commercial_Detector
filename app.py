@@ -8,10 +8,22 @@ Run:
 
 import platform
 import queue
+import socket
 import subprocess
+import sys
 import threading
 import time
 from threading import Event
+
+# ---------------------------------------------------------------------------
+# Single-instance guard — prevents double launch from .app bundle on macOS
+# ---------------------------------------------------------------------------
+_LOCK_SOCK = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+_LOCK_SOCK.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 0)
+try:
+    _LOCK_SOCK.bind(("127.0.0.1", 47832))
+except OSError:
+    sys.exit(0)  # another instance is already running
 
 import pystray
 from PIL import Image, ImageDraw
