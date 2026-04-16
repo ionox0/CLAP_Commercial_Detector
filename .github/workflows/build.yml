@@ -76,6 +76,9 @@ jobs:
       - name: Install Poetry
         run: pip install poetry
 
+      - name: Install CPU-only PyTorch
+        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+
       - name: Install dependencies
         run: poetry install --with dev --no-root
 

@@ -6,6 +6,8 @@ Run:
     python app.py
 """
 
+import logging
+import os
 import platform
 import queue
 import socket
@@ -24,6 +26,30 @@ try:
     _LOCK_SOCK.bind(("127.0.0.1", 47832))
 except OSError:
     sys.exit(0)  # another instance is already running
+
+# ---------------------------------------------------------------------------
+# Logging — writes to platform log directory and stdout
+# ---------------------------------------------------------------------------
+def _log_path() -> str:
+    if platform.system() == "Darwin":
+        base = os.path.expanduser("~/Library/Logs/CommercialDetector")
+    elif platform.system() == "Windows":
+        base = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "CommercialDetector", "Logs")
+    else:
+        base = os.path.expanduser("~/.local/share/CommercialDetector/logs")
+    os.makedirs(base, exist_ok=True)
+    return os.path.join(base, "app.log")
+
+logging.basicConfig(
+    level=logging.DEBUG,
+    format="%(asctime)s  %(levelname)-8s  %(message)s",
+    handlers=[
+        logging.FileHandler(_log_path(), encoding="utf-8"),
+        logging.StreamHandler(sys.stdout),
+    ],
+)
+log = logging.getLogger(__name__)
+log.info("Log file: %s", _log_path())
 
 import pystray
 from PIL import Image, ImageDraw
@@ -236,11 +262,11 @@ class CommercialDetectorApp:
 
     def _detection_thread(self):
         def on_result(is_commercial, scores, confidence):
-            print(f"[{time.strftime('%H:%M:%S')}]")
+            lines = [f"[{time.strftime('%H:%M:%S')}]"]
             for label, prob in sorted(scores.items(), key=lambda x: -x[1]):
                 bar = "█" * int(prob * 30)
-                print(f"  {prob:5.1%}  {bar:<30}  {label[:60]}")
-            print()
+                lines.append(f"  {prob:5.1%}  {bar:<30}  {label[:60]}")
+            log.info("\n".join(lines))
             self._result_queue.put((is_commercial, confidence))
 
         run_detector(
@@ -301,7 +327,7 @@ class CommercialDetectorApp:
 
     def _do_mute(self):
         self._pre_mute_volumes = get_all_volumes()
-        print(f"Muting {len(self._pre_mute_volumes)} devices", flush=True)
+        log.info("Muting %d devices", len(self._pre_mute_volumes))
         set_all_volumes(0.0)
         self._is_muted = True
         self._schedule_sample()
@@ -311,7 +337,7 @@ class CommercialDetectorApp:
             self._sample_timer.cancel()
             self._sample_timer = None
         restore_volumes(self._pre_mute_volumes)
-        print(f"Unmuting {len(self._pre_mute_volumes)} devices", flush=True)
+        log.info("Unmuting %d devices", len(self._pre_mute_volumes))
         self._is_muted = False
 
     def _schedule_sample(self):
@@ -323,12 +349,12 @@ class CommercialDetectorApp:
         """Briefly restore volume so the mic can hear the stream and reclassify."""
         if not self._is_muted:
             return
-        print("Sampling audio to check for content…", flush=True)
+        log.info("Sampling audio to check for content…")
         restore_volumes(self._pre_mute_volumes)
         # Wait long enough for: buffer fill (WINDOW_SECS) + inference (~2s) + margin
         time.sleep(WINDOW_SECS + 4)
         if self._is_muted:
-            print("Still commercial — re-muting", flush=True)
+            log.info("Still commercial — re-muting")
             set_all_volumes(0.0)
             self._schedule_sample()
 
@@ -337,8 +363,8 @@ class CommercialDetectorApp:
     # ------------------------------------------------------------------
 
     def run(self):
-        print(f"Starting Commercial Detector ({SYSTEM})")
-        print(f"Model: {MODEL_ID}")
+        log.info("Starting Commercial Detector (%s)", SYSTEM)
+        log.info("Model: %s", MODEL_ID)
         self._icon.run()
 
 
