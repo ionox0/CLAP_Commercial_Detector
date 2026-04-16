@@ -1,0 +1,5 @@
+.vscode/
+*.dmg
+__pycache__/
+build/
+dist/
